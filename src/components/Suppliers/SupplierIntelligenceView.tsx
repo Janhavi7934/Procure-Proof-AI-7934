@@ -152,7 +152,17 @@ export const SupplierIntelligenceView: React.FC = () => {
           return (
             <div
               key={dna.supplier.id}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
+              aria-label={`Inspect evidence for ${dna.supplier.name}, risk score ${dna.riskScore} out of 100`}
               onClick={() => setSelectedSupplierId(dna.supplier.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedSupplierId(dna.supplier.id);
+                }
+              }}
               className={`bg-white rounded-xl border transition-all p-5 flex flex-col justify-between cursor-pointer ${
                 isSelected
                   ? "border-[#345875] ring-1 ring-[#345875] shadow-md"
@@ -298,7 +308,11 @@ export const SupplierIntelligenceView: React.FC = () => {
             Flagged transactions as a share of audit volume{supplierRiskDna.length > 8 ? " (Top 8 by Risk Score)" : ""}
           </p>
 
-          <div className="h-[240px] w-full">
+          <div
+            className="h-[240px] w-full"
+            role="img"
+            aria-label="Bar chart showing percentage discrepancy rate by supplier"
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={chartData}
@@ -419,11 +433,11 @@ export const SupplierIntelligenceView: React.FC = () => {
                 <table className="w-full text-left border-collapse">
                   <thead className="sticky top-0 bg-[#EAF0F4] border-b border-[#C2D2DF] text-[11.5px] font-semibold text-[#5B6F82]">
                     <tr>
-                      <th className="py-2 px-3">ID / Date</th>
-                      <th className="py-2 px-3">Verification Finding</th>
-                      <th className="py-2 px-3 text-right">Exposure</th>
-                      <th className="py-2 px-3">Status</th>
-                      <th className="py-2 px-3 text-right">Inspect</th>
+                      <th scope="col" className="py-2 px-3">ID / Date</th>
+                      <th scope="col" className="py-2 px-3">Verification Finding</th>
+                      <th scope="col" className="py-2 px-3 text-right">Exposure</th>
+                      <th scope="col" className="py-2 px-3">Status</th>
+                      <th scope="col" className="py-2 px-3 text-right">Inspect</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E7EEF3] text-[12.5px]">

@@ -451,7 +451,11 @@ export const DashboardView: React.FC = () => {
             </button>
           </div>
 
-          <div className="h-[260px] w-full">
+          <div
+            className="h-[260px] w-full"
+            role="img"
+            aria-label="Stacked bar chart of financial exposure by supplier across Overbilling, Duplicate Invoice, and Missing Document or SKU categories"
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={exposureChartData}
@@ -611,12 +615,12 @@ export const DashboardView: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#DCE6EE] bg-[#EAF0F4] text-[11.5px] font-semibold text-[#5B6F82]">
-                  <th className="py-2.5 px-4">Transaction / Date</th>
-                  <th className="py-2.5 px-4">Supplier</th>
-                  <th className="py-2.5 px-4">Scenario / Issue</th>
-                  <th className="py-2.5 px-4 text-right">Invoiced</th>
-                  <th className="py-2.5 px-4 text-right">Exposure</th>
-                  <th className="py-2.5 px-4">Status</th>
+                  <th scope="col" className="py-2.5 px-4">Transaction / Date</th>
+                  <th scope="col" className="py-2.5 px-4">Supplier</th>
+                  <th scope="col" className="py-2.5 px-4">Scenario / Issue</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">Invoiced</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">Exposure</th>
+                  <th scope="col" className="py-2.5 px-4">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EDF2F7] text-[13px]">
@@ -644,9 +648,16 @@ export const DashboardView: React.FC = () => {
                       className="hover:bg-[#EAF0F4]/75 transition-colors cursor-pointer"
                     >
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-mono font-medium text-[#172D46]">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigateTo("matching", { transactionId: tx.id });
+                          }}
+                          className="font-mono font-medium text-[#172D46] hover:text-[#345875] hover:underline text-left cursor-pointer"
+                        >
                           {tx.id}
-                        </div>
+                        </button>
                         <div className="text-[11.5px] text-[#5B6F82]">
                           {formatDateShort(tx.date)}
                         </div>

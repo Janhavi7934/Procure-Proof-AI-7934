@@ -26,6 +26,11 @@
   h1, h2, h3, h4 {
     font-family: var(--font-display);
   }
+
+  :focus-visible {
+    outline: 2px solid #345875;
+    outline-offset: 2px;
+  }
 }
 
 .tabular-nums {

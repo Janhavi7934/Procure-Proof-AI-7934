@@ -201,7 +201,11 @@ export const FinancialLeakageView: React.FC = () => {
             Monthly pre-payment exposure detected vs. confirmed financial loss
           </p>
 
-          <div className="h-[260px] w-full">
+          <div
+            className="h-[260px] w-full"
+            role="img"
+            aria-label="Area chart comparing monthly potential financial exposure against confirmed financial loss"
+          >
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={monthlyTrendData}
@@ -267,7 +271,11 @@ export const FinancialLeakageView: React.FC = () => {
             Concentration of active pre-payment exposure
           </p>
 
-          <div className="h-[200px] w-full">
+          <div
+            className="h-[200px] w-full"
+            role="img"
+            aria-label="Bar chart showing concentration of active pre-payment exposure across top suppliers"
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={supplierExposureData}
@@ -355,13 +363,13 @@ export const FinancialLeakageView: React.FC = () => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#C2D2DF] bg-[#EAF0F4] text-[11.5px] font-semibold text-[#5B6F82]">
-                <th className="py-2.5 px-4">Transaction</th>
-                <th className="py-2.5 px-4">Supplier</th>
-                <th className="py-2.5 px-4">Exposure Bucket</th>
-                <th className="py-2.5 px-4">Discrepancy Basis</th>
-                <th className="py-2.5 px-4 text-right">Potential Exposure</th>
-                <th className="py-2.5 px-4">Status</th>
-                <th className="py-2.5 px-4 text-right">Action</th>
+                <th scope="col" className="py-2.5 px-4">Transaction</th>
+                <th scope="col" className="py-2.5 px-4">Supplier</th>
+                <th scope="col" className="py-2.5 px-4">Exposure Bucket</th>
+                <th scope="col" className="py-2.5 px-4">Discrepancy Basis</th>
+                <th scope="col" className="py-2.5 px-4 text-right">Potential Exposure</th>
+                <th scope="col" className="py-2.5 px-4">Status</th>
+                <th scope="col" className="py-2.5 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E7EEF3] text-[13px]">

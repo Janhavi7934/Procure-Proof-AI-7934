@@ -24,9 +24,34 @@ function normalizeSku(value: string | undefined | null): string {
   return (value ?? "").trim().toUpperCase();
 }
 
+export function buildInvoicePrimaryLookup(
+  transactions: ProcurementTransaction[]
+): Map<string, string> {
+  const earliestByInv = new Map<string, { id: string; date: string }>();
+  for (const other of transactions) {
+    const num = other.invoice?.number?.trim().toUpperCase();
+    if (!num) continue;
+    const prev = earliestByInv.get(num);
+    if (!prev) {
+      earliestByInv.set(num, { id: other.id, date: other.date });
+    } else {
+      const dateCmp = other.date.localeCompare(prev.date);
+      if (dateCmp < 0 || (dateCmp === 0 && other.id.localeCompare(prev.id) < 0)) {
+        earliestByInv.set(num, { id: other.id, date: other.date });
+      }
+    }
+  }
+  const primaryIdByInvoice = new Map<string, string>();
+  for (const [inv, entry] of earliestByInv.entries()) {
+    primaryIdByInvoice.set(inv, entry.id);
+  }
+  return primaryIdByInvoice;
+}
+
 export function analyzeThreeWayMatch(
   tx: ProcurementTransaction,
-  allTransactions: ProcurementTransaction[]
+  allTransactions: ProcurementTransaction[],
+  duplicatePrimaryTxByInvoice?: Map<string, string>
 ): MatchAnalysis {
   const discrepancies: DiscrepancyDetail[] = [];
   const explanationLines: string[] = [];
@@ -40,19 +65,26 @@ export function analyzeThreeWayMatch(
   let duplicateOfTransactionId: string | undefined;
   if (tx.invoice?.number) {
     const invNumberNorm = tx.invoice.number.trim().toUpperCase();
-    const matches = allTransactions
-      .filter(
-        (other) =>
-          other.invoice?.number &&
-          other.invoice.number.trim().toUpperCase() === invNumberNorm
-      )
-      .sort((a, b) => {
-        const dateCmp = a.date.localeCompare(b.date);
-        return dateCmp !== 0 ? dateCmp : a.id.localeCompare(b.id);
-      });
+    if (duplicatePrimaryTxByInvoice) {
+      const primaryId = duplicatePrimaryTxByInvoice.get(invNumberNorm);
+      if (primaryId && primaryId !== tx.id) {
+        duplicateOfTransactionId = primaryId;
+      }
+    } else {
+      const matches = allTransactions
+        .filter(
+          (other) =>
+            other.invoice?.number &&
+            other.invoice.number.trim().toUpperCase() === invNumberNorm
+        )
+        .sort((a, b) => {
+          const dateCmp = a.date.localeCompare(b.date);
+          return dateCmp !== 0 ? dateCmp : a.id.localeCompare(b.id);
+        });
 
-    if (matches.length > 1 && matches[0].id !== tx.id) {
-      duplicateOfTransactionId = matches[0].id;
+      if (matches.length > 1 && matches[0].id !== tx.id) {
+        duplicateOfTransactionId = matches[0].id;
+      }
     }
   }
 
@@ -241,10 +273,15 @@ export function enrichTransactions(
   suppliers: Supplier[]
 ): EnrichedTransaction[] {
   const supplierMap = new Map(suppliers.map((s) => [s.id, s]));
+  const invoicePrimaryLookup = buildInvoicePrimaryLookup(transactions);
 
   return transactions.map((tx) => {
     const supplier = supplierMap.get(tx.supplierId) ?? suppliers[0];
-    const analysis = analyzeThreeWayMatch(tx, transactions);
+    const analysis = analyzeThreeWayMatch(
+      tx,
+      transactions,
+      invoicePrimaryLookup
+    );
 
     const isResolved = tx.resolutionStatus === "Resolved";
     const confirmedLoss =
@@ -265,12 +302,21 @@ export function computeSupplierRiskDna(
   suppliers: Supplier[],
   enrichedTransactions: EnrichedTransaction[]
 ): SupplierRiskDna[] {
+  // Group transactions once in O(N) instead of filtering inside suppliers.map O(S*N)
+  const txBySupplier = new Map<string, EnrichedTransaction[]>();
+  for (const tx of enrichedTransactions) {
+    const list = txBySupplier.get(tx.supplierId);
+    if (list) {
+      list.push(tx);
+    } else {
+      txBySupplier.set(tx.supplierId, [tx]);
+    }
+  }
+
   // Compute total portfolio spend across all suppliers for concentration risk calculation
   const spendBySupplier = new Map<string, number>();
   for (const supplier of suppliers) {
-    const supTxns = enrichedTransactions.filter(
-      (t) => t.supplierId === supplier.id
-    );
+    const supTxns = txBySupplier.get(supplier.id) ?? [];
     const txSpend = supTxns.reduce(
       (sum, t) =>
         sum +
@@ -290,9 +336,7 @@ export function computeSupplierRiskDna(
   );
 
   return suppliers.map((supplier) => {
-    const supTxns = enrichedTransactions.filter(
-      (t) => t.supplierId === supplier.id
-    );
+    const supTxns = txBySupplier.get(supplier.id) ?? [];
 
     const isSummaryOnly = Boolean(supplier.isSummaryOnly && supTxns.length === 0);
     const totalTransactions = isSummaryOnly

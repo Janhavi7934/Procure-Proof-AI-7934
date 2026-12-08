@@ -230,9 +230,15 @@ export const DataUploadCenterView: React.FC = () => {
               <span>Switch to Demo Data</span>
             </button>
           )}
-          <div className="inline-flex p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF]">
+          <div
+            role="tablist"
+            aria-label="Data Upload Center sections"
+            className="inline-flex p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF]"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === "upload"}
               onClick={() => setActiveTab("upload")}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-colors cursor-pointer ${
                 activeTab === "upload"
@@ -240,11 +246,13 @@ export const DataUploadCenterView: React.FC = () => {
                   : "text-[#5B6F82] hover:text-[#172D46]"
               }`}
             >
-              <UploadCloud className="w-3.5 h-3.5" />
+              <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Upload & Validate</span>
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === "history"}
               onClick={() => setActiveTab("history")}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-colors cursor-pointer ${
                 activeTab === "history"
@@ -252,7 +260,7 @@ export const DataUploadCenterView: React.FC = () => {
                   : "text-[#5B6F82] hover:text-[#172D46]"
               }`}
             >
-              <History className="w-3.5 h-3.5" />
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Upload History ({uploadHistory.length})</span>
             </button>
           </div>
@@ -301,6 +309,8 @@ export const DataUploadCenterView: React.FC = () => {
 
               {/* Drag and Drop Box */}
               <div
+                role="region"
+                aria-label="Spreadsheet file upload dropzone"
                 onDragOver={(e) => {
                   e.preventDefault();
                   setIsDragging(true);
@@ -324,6 +334,7 @@ export const DataUploadCenterView: React.FC = () => {
                   ref={fileInputRef}
                   type="file"
                   accept=".csv,.xlsx,.xls,.tsv,.txt"
+                  aria-label="Select CSV or Excel procurement dataset file"
                   className="hidden"
                   onChange={(e) => {
                     const selected = e.target.files?.[0];
@@ -334,7 +345,7 @@ export const DataUploadCenterView: React.FC = () => {
                   }}
                 />
                 <div className="w-11 h-11 rounded-full bg-[#345875]/12 flex items-center justify-center mx-auto mb-3">
-                  <UploadCloud className="w-5.5 h-5.5 text-[#345875]" />
+                  <UploadCloud className="w-5.5 h-5.5 text-[#345875]" aria-hidden="true" />
                 </div>
                 <p className="text-[14px] font-semibold text-[#172D46]">
                   Drag and drop your CSV or Excel file here
@@ -348,19 +359,25 @@ export const DataUploadCenterView: React.FC = () => {
                   onClick={() => fileInputRef.current?.click()}
                   className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium text-white bg-[#345875] hover:bg-[#294760] disabled:opacity-50 shadow-xs transition-colors cursor-pointer"
                 >
-                  <FileSpreadsheet className="w-4 h-4" />
+                  <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
                   <span>{isProcessing ? "Processing File..." : "Browse Files"}</span>
                 </button>
               </div>
 
               {/* Upload Progress */}
               {isProcessing && (
-                <div className="space-y-1.5">
+                <div role="status" aria-live="polite" className="space-y-1.5">
                   <div className="flex items-center justify-between text-[12px] text-[#5B6F82]">
                     <span>Parsing and validating dataset records...</span>
                     <span className="font-mono tabular-nums">{uploadProgress}%</span>
                   </div>
-                  <div className="w-full h-2 bg-[#E6EDF2] rounded-full overflow-hidden">
+                  <div
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={uploadProgress}
+                    className="w-full h-2 bg-[#E6EDF2] rounded-full overflow-hidden"
+                  >
                     <div
                       className="h-full bg-[#397F78] transition-all duration-200"
                       style={{ width: `${uploadProgress}%` }}
@@ -371,8 +388,12 @@ export const DataUploadCenterView: React.FC = () => {
 
               {/* Success / Error Feedback */}
               {uploadSuccess && (
-                <div className="p-3.5 rounded-lg bg-[#397F78]/12 border border-[#397F78]/35 flex items-start gap-2.5 text-[13px] text-[#172D46]">
-                  <CheckCircle2 className="w-4.5 h-4.5 text-[#397F78] shrink-0 mt-0.5" />
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="p-3.5 rounded-lg bg-[#397F78]/12 border border-[#397F78]/35 flex items-start gap-2.5 text-[13px] text-[#172D46]"
+                >
+                  <CheckCircle2 className="w-4.5 h-4.5 text-[#397F78] shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="flex-1">
                     <p className="font-medium text-[#2A635D]">{uploadSuccess}</p>
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -403,8 +424,11 @@ export const DataUploadCenterView: React.FC = () => {
               )}
 
               {uploadError && (
-                <div className="p-3.5 rounded-lg bg-[#B9656D]/12 border border-[#B9656D]/40 flex items-start gap-2.5 text-[13px] text-[#964950]">
-                  <XCircle className="w-4.5 h-4.5 text-[#B9656D] shrink-0 mt-0.5" />
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-lg bg-[#B9656D]/12 border border-[#B9656D]/40 flex items-start gap-2.5 text-[13px] text-[#964950]"
+                >
+                  <XCircle className="w-4.5 h-4.5 text-[#B9656D] shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
                     <p className="font-semibold">Upload Validation Error</p>
                     <p className="mt-0.5 text-[#172D46]">{uploadError}</p>

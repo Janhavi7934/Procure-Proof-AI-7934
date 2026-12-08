@@ -82,8 +82,18 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
         setNotifOpen(false);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSearchFocused(false);
+        setNotifOpen(false);
+      }
+    };
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleKey);
+    };
   }, []);
 
   const searchResults = useMemo(() => {
@@ -263,7 +273,9 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
           <button
             type="button"
             onClick={() => setNotifOpen((prev) => !prev)}
-            aria-label="View discrepancy alerts"
+            aria-label={`View discrepancy alerts (${openAlerts.length} open)`}
+            aria-expanded={notifOpen}
+            aria-haspopup="true"
             className="relative p-2 rounded-lg text-[#172D46] hover:bg-[#EAF0F4] border border-transparent hover:border-[#C2D2DF] transition-colors cursor-pointer"
           >
             <Bell className="w-4.5 h-4.5" />

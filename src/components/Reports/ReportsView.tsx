@@ -364,14 +364,14 @@ export const ReportsView: React.FC = () => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#C2D2DF] bg-[#EAF0F4] text-[11.5px] font-semibold text-[#5B6F82]">
-                <th className="py-2.5 px-4">Supplier</th>
-                <th className="py-2.5 px-4 text-right">Risk Score</th>
-                <th className="py-2.5 px-4">Risk Category</th>
-                <th className="py-2.5 px-4 text-right">Total Txns</th>
-                <th className="py-2.5 px-4 text-right">Flagged</th>
-                <th className="py-2.5 px-4 text-right">Discrepancy %</th>
-                <th className="py-2.5 px-4 text-right">Potential Exposure</th>
-                <th className="py-2.5 px-4">Review Priority</th>
+                <th scope="col" className="py-2.5 px-4">Supplier</th>
+                <th scope="col" className="py-2.5 px-4 text-right">Risk Score</th>
+                <th scope="col" className="py-2.5 px-4">Risk Category</th>
+                <th scope="col" className="py-2.5 px-4 text-right">Total Txns</th>
+                <th scope="col" className="py-2.5 px-4 text-right">Flagged</th>
+                <th scope="col" className="py-2.5 px-4 text-right">Discrepancy %</th>
+                <th scope="col" className="py-2.5 px-4 text-right">Potential Exposure</th>
+                <th scope="col" className="py-2.5 px-4">Review Priority</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E7EEF3] text-[13px]">
@@ -490,11 +490,11 @@ export const ReportsView: React.FC = () => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#C2D2DF] bg-[#EAF0F4] text-[11.5px] font-semibold text-[#5B6F82]">
-                <th className="py-2.5 px-4">Transaction / Date</th>
-                <th className="py-2.5 px-4">Supplier</th>
-                <th className="py-2.5 px-4">Detected Variance</th>
-                <th className="py-2.5 px-4 text-right">Exposure</th>
-                <th className="py-2.5 px-4">Resolution Status</th>
+                <th scope="col" className="py-2.5 px-4">Transaction / Date</th>
+                <th scope="col" className="py-2.5 px-4">Supplier</th>
+                <th scope="col" className="py-2.5 px-4">Detected Variance</th>
+                <th scope="col" className="py-2.5 px-4 text-right">Exposure</th>
+                <th scope="col" className="py-2.5 px-4">Resolution Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E7EEF3] text-[13px]">

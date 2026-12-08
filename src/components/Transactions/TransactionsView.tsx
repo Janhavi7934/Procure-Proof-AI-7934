@@ -128,11 +128,16 @@ export const TransactionsView: React.FC = () => {
 
           {/* Segmented Verification Filter */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF]">
+            <div
+              role="group"
+              aria-label="Verification status filter"
+              className="inline-flex p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF]"
+            >
               {(["ALL", "FLAGGED", "MATCHED"] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
+                  aria-pressed={verificationFilter === mode}
                   onClick={() => setVerificationFilter(mode)}
                   className={`px-3 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
                     verificationFilter === mode
@@ -164,10 +169,14 @@ export const TransactionsView: React.FC = () => {
         {/* Secondary Filter Selectors */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[#E4ECF2]">
           <div>
-            <label className="block text-[11px] font-medium text-[#5B6F82] mb-1">
+            <label
+              htmlFor="tx-filter-supplier"
+              className="block text-[11px] font-medium text-[#5B6F82] mb-1"
+            >
               Supplier
             </label>
             <select
+              id="tx-filter-supplier"
               value={supplierFilter}
               onChange={(e) =>
                 setSupplierFilter(e.target.value as "ALL" | SupplierId)
@@ -184,10 +193,14 @@ export const TransactionsView: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-[#5B6F82] mb-1">
+            <label
+              htmlFor="tx-filter-discrepancy"
+              className="block text-[11px] font-medium text-[#5B6F82] mb-1"
+            >
               Discrepancy Type
             </label>
             <select
+              id="tx-filter-discrepancy"
               value={discrepancyFilter}
               onChange={(e) =>
                 setDiscrepancyFilter(
@@ -208,10 +221,14 @@ export const TransactionsView: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-[#5B6F82] mb-1">
+            <label
+              htmlFor="tx-filter-status"
+              className="block text-[11px] font-medium text-[#5B6F82] mb-1"
+            >
               Resolution Status
             </label>
             <select
+              id="tx-filter-status"
               value={statusFilter}
               onChange={(e) =>
                 setStatusFilter(e.target.value as "ALL" | ResolutionStatus)
@@ -303,16 +320,16 @@ export const TransactionsView: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#C2D2DF] bg-[#EAF0F4] text-[11.5px] font-semibold text-[#5B6F82]">
-                  <th className="py-2.5 px-4">Transaction</th>
-                  <th className="py-2.5 px-4">Supplier</th>
-                  <th className="py-2.5 px-4">PO Number</th>
-                  <th className="py-2.5 px-4">Invoice Number</th>
-                  <th className="py-2.5 px-4 text-right">Qty (PO / Inv / GRN)</th>
-                  <th className="py-2.5 px-4 text-right">PO Amount</th>
-                  <th className="py-2.5 px-4 text-right">Invoiced</th>
-                  <th className="py-2.5 px-4 text-right">Exposure</th>
-                  <th className="py-2.5 px-4">Status</th>
-                  <th className="py-2.5 px-4 text-right">Action</th>
+                  <th scope="col" className="py-2.5 px-4">Transaction</th>
+                  <th scope="col" className="py-2.5 px-4">Supplier</th>
+                  <th scope="col" className="py-2.5 px-4">PO Number</th>
+                  <th scope="col" className="py-2.5 px-4">Invoice Number</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">Qty (PO / Inv / GRN)</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">PO Amount</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">Invoiced</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">Exposure</th>
+                  <th scope="col" className="py-2.5 px-4">Status</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E7EEF3] text-[13px]">

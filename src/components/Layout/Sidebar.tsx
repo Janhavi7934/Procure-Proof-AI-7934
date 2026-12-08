@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   Activity,
   Bot,
@@ -50,6 +50,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     resetDemoData,
   } = useProcurement();
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseMobile();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
   const handleSelect = (id: NavSection) => {
     navigateTo(id);
     onCloseMobile();
@@ -96,6 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               key={item.id}
               type="button"
+              aria-current={isActive ? "page" : undefined}
               onClick={() => handleSelect(item.id)}
               className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-[13.5px] font-medium transition-colors duration-150 cursor-pointer ${
                 isActive
@@ -105,6 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <span className="flex items-center gap-3 min-w-0">
                 <Icon
+                  aria-hidden="true"
                   className={`w-4 h-4 shrink-0 ${
                     isActive ? "text-[#79C7BF]" : "text-[#9AB1C4]"
                   }`}
@@ -113,6 +124,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </span>
               {badgeCount !== null && badgeCount > 0 && (
                 <span
+                  aria-label={`${badgeCount} open cases`}
                   className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded font-semibold ${
                     isActive
                       ? "bg-[#B9656D] text-white"
@@ -129,6 +141,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="pt-3 mt-3 border-t border-white/10">
           <button
             type="button"
+            aria-current={activeSection === "uploads" ? "page" : undefined}
             onClick={() => handleSelect("uploads")}
             className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-[13.5px] font-medium transition-colors duration-150 cursor-pointer ${
               activeSection === "uploads"
@@ -138,6 +151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <span className="flex items-center gap-3 min-w-0">
               <UploadCloud
+                aria-hidden="true"
                 className={`w-4 h-4 shrink-0 ${
                   activeSection === "uploads"
                     ? "text-[#79C7BF]"

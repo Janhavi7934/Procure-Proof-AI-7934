@@ -1,8 +1,4 @@
-import readXlsxFile, {
-  type CellValue,
-  type Row,
-  type Sheet,
-} from "read-excel-file/browser";
+import type { CellValue, Row, Sheet } from "read-excel-file/browser";
 import {
   CanonicalColumnKey,
   ColumnMappingEntry,
@@ -16,6 +12,8 @@ import {
 } from "../types/procurement";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB
+export const MAX_UPLOAD_ROWS = 25000;
+const BLOCKED_HEADER_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export const CANONICAL_COLUMN_LABELS: Record<CanonicalColumnKey, string> = {
   transactionId: "Transaction ID",
@@ -397,6 +395,7 @@ export async function readUploadedTabularFile(file: File): Promise<{
   } else if (ext === "xlsx") {
     fileType = "xlsx";
     try {
+      const { default: readXlsxFile } = await import("read-excel-file/browser");
       const sheets = await readXlsxFile(file);
       const firstPopulated =
         sheets.find((s: Sheet) => s.data && s.data.length > 0) ?? sheets[0];
@@ -447,8 +446,19 @@ export async function readUploadedTabularFile(file: File): Promise<{
       "The file must contain a header row and at least one data record."
     );
   }
+  if (matrix.length - 1 > MAX_UPLOAD_ROWS) {
+    throw new Error(
+      `File contains ${matrix.length - 1} rows, exceeding the ${MAX_UPLOAD_ROWS.toLocaleString()} row browser audit limit.`
+    );
+  }
 
-  const rawHeaders = matrix[0].map((h, idx) => h || `Column_${idx + 1}`);
+  const rawHeaders = matrix[0].map((h, idx) => {
+    const clean = (h ?? "").trim();
+    if (!clean || BLOCKED_HEADER_KEYS.has(clean.toLowerCase())) {
+      return `Column_${idx + 1}`;
+    }
+    return clean;
+  });
   // Ensure unique header names
   const seenCounts = new Map<string, number>();
   const headers = rawHeaders.map((h) => {
@@ -463,7 +473,12 @@ export async function readUploadedTabularFile(file: File): Promise<{
     if (!rowCells.some((c) => c.trim() !== "")) continue;
     const record: Record<string, string> = {};
     headers.forEach((h, idx) => {
-      record[h] = (rowCells[idx] ?? "").trim();
+      Object.defineProperty(record, h, {
+        value: (rowCells[idx] ?? "").trim(),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     });
     rawRows.push(record);
   }

@@ -354,7 +354,12 @@ export const InvestigationCopilotView: React.FC = () => {
           </div>
 
           {/* Message List */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div
+            role="log"
+            aria-live="polite"
+            aria-label="Investigation dialogue messages"
+            className="flex-1 overflow-y-auto p-5 space-y-4"
+          >
             {copilotMessages.map((msg) => {
               const isUser = msg.role === "user";
               return (
@@ -449,7 +454,11 @@ export const InvestigationCopilotView: React.FC = () => {
               Evidence-backed audit findings separated into Confirmed Inconsistencies vs. Potential Risks Requiring Investigation
             </p>
           </div>
-          <div className="inline-flex p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF] text-[12px] shrink-0">
+          <div
+            role="tablist"
+            aria-label="Filter investigation findings"
+            className="inline-flex p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF] text-[12px] shrink-0"
+          >
             {(
               [
                 { id: "ALL", label: `All (${aiFindings.length})` },
@@ -460,6 +469,8 @@ export const InvestigationCopilotView: React.FC = () => {
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={findingFilter === tab.id}
                 onClick={() => setFindingFilter(tab.id)}
                 className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
                   findingFilter === tab.id

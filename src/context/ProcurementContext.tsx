@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DEMO_SUPPLIERS, INITIAL_TRANSACTIONS } from "../data/demoData";
 import {
   AiInvestigationFinding,
@@ -259,259 +259,287 @@ export const ProcurementProvider: React.FC<{ children: React.ReactNode }> = ({
     [transactions, supplierRiskDna, activeValidationSummary]
   );
 
-  const syncSelectionForDataset = (
-    nextTransactions: ProcurementTransaction[],
-    nextSuppliers: Supplier[]
-  ) => {
-    const preferredTx =
-      nextTransactions.find((t) => t.id === "TXN-2026-1046") ??
-      nextTransactions.find((t) => t.resolutionStatus !== "Matched") ??
-      nextTransactions[0] ??
-      null;
-    setSelectedTransactionId(preferredTx?.id ?? null);
+  const syncSelectionForDataset = useCallback(
+    (
+      nextTransactions: ProcurementTransaction[],
+      nextSuppliers: Supplier[]
+    ) => {
+      const preferredTx =
+        nextTransactions.find((t) => t.id === "TXN-2026-1046") ??
+        nextTransactions.find((t) => t.resolutionStatus !== "Matched") ??
+        nextTransactions[0] ??
+        null;
+      setSelectedTransactionId(preferredTx?.id ?? null);
 
-    const preferredSup =
-      nextSuppliers.find((s) => s.id === "SUP-B") ??
-      nextSuppliers[0] ??
-      null;
-    setSelectedSupplierId(preferredSup?.id ?? null);
-  };
+      const preferredSup =
+        nextSuppliers.find((s) => s.id === "SUP-B") ??
+        nextSuppliers[0] ??
+        null;
+      setSelectedSupplierId(preferredSup?.id ?? null);
+    },
+    []
+  );
 
-  const activateDataset = (datasetId: string) => {
-    if (datasetId === "demo") {
-      setActiveDatasetId("demo");
-      setUploadHistory((prev) =>
-        prev.map((u) =>
-          u.analysisStatus === "Active"
-            ? { ...u, analysisStatus: "Analyzed" }
-            : u
-        )
-      );
-      syncSelectionForDataset(demoTransactions, DEMO_SUPPLIERS);
-      return;
-    }
-
-    const target = uploadHistory.find(
-      (u) => u.id === datasetId && u.processingStatus !== "Failed"
-    );
-    if (!target) return;
-
-    setActiveDatasetId(target.id);
-    setUploadHistory((prev) =>
-      prev.map((u) => {
-        if (u.id === target.id) {
-          return { ...u, analysisStatus: "Active" };
-        }
-        if (u.analysisStatus === "Active") {
-          return { ...u, analysisStatus: "Analyzed" };
-        }
-        return u;
-      })
-    );
-    syncSelectionForDataset(target.transactions, target.suppliers);
-  };
-
-  const registerUploadedDataset = (
-    record: UploadedDatasetRecord,
-    activateImmediately = true
-  ) => {
-    const finalized: UploadedDatasetRecord = {
-      ...record,
-      analysisStatus: activateImmediately ? "Active" : "Analyzed",
-    };
-
-    setUploadHistory((prev) => {
-      const updatedPrev = activateImmediately
-        ? prev.map((u) =>
+  const activateDataset = useCallback(
+    (datasetId: string) => {
+      if (datasetId === "demo") {
+        setActiveDatasetId("demo");
+        setUploadHistory((prev) =>
+          prev.map((u) =>
             u.analysisStatus === "Active"
-              ? { ...u, analysisStatus: "Analyzed" as const }
+              ? { ...u, analysisStatus: "Analyzed" }
               : u
           )
-        : prev;
-      return [finalized, ...updatedPrev.filter((u) => u.id !== finalized.id)];
-    });
-
-    if (activateImmediately) {
-      setActiveDatasetId(finalized.id);
-      syncSelectionForDataset(finalized.transactions, finalized.suppliers);
-    }
-  };
-
-  const registerFailedUpload = (params: {
-    fileName: string;
-    fileSizeBytes: number;
-    fileType: "csv" | "xlsx" | "xls" | "unknown";
-    errorMessage: string;
-  }): UploadedDatasetRecord => {
-    const failedRecord: UploadedDatasetRecord = {
-      id: `DS-ERR-${Date.now()}`,
-      name: params.fileName,
-      fileName: params.fileName,
-      fileSizeBytes: params.fileSizeBytes,
-      fileType: params.fileType,
-      datasetCategory: "transaction",
-      uploadedAt: new Date().toISOString(),
-      processingStatus: "Failed",
-      analysisStatus: "Not Analyzed",
-      errorMessage: params.errorMessage,
-      totalRecords: 0,
-      validRecords: 0,
-      flaggedRecords: 0,
-      headers: [],
-      rawRows: [],
-      columnMappings: [],
-      validationSummary: {
-        totalRows: 0,
-        validRows: 0,
-        warningRows: 0,
-        flaggedRows: 0,
-        duplicateCount: 0,
-        missingFieldCount: 0,
-        invalidEntryCount: 0,
-        inconsistentEntryCount: 0,
-        recognizedColumns: [],
-        unmappedColumns: [],
-        issues: [],
-      },
-      previewRows: [],
-      suppliers: [],
-      transactions: [],
-    };
-    setUploadHistory((prev) => [failedRecord, ...prev]);
-    return failedRecord;
-  };
-
-  const remapUploadedDataset = (
-    datasetId: string,
-    newMappings: ColumnMappingEntry[]
-  ): { ok: boolean; error?: string } => {
-    const target = uploadHistory.find((u) => u.id === datasetId);
-    if (!target || target.rawRows.length === 0) {
-      return { ok: false, error: "Original uploaded rows not found." };
-    }
-    try {
-      const reprocessed = processUploadedRecords({
-        fileName: target.fileName,
-        fileSizeBytes: target.fileSizeBytes,
-        fileType: target.fileType === "unknown" ? "csv" : target.fileType,
-        headers: target.headers,
-        rawRows: target.rawRows,
-        columnMappings: newMappings,
-        existingRecordId: target.id,
-        uploadedAt: target.uploadedAt,
-      });
-      const updatedRecord: UploadedDatasetRecord = {
-        ...reprocessed,
-        analysisStatus:
-          activeDatasetId === target.id ? "Active" : "Analyzed",
-      };
-      setUploadHistory((prev) =>
-        prev.map((u) => (u.id === target.id ? updatedRecord : u))
-      );
-      if (activeDatasetId === target.id) {
-        syncSelectionForDataset(
-          updatedRecord.transactions,
-          updatedRecord.suppliers
         );
+        syncSelectionForDataset(demoTransactions, DEMO_SUPPLIERS);
+        return;
       }
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        error:
-          err instanceof Error
-            ? err.message
-            : "Column mapping could not be applied.",
-      };
-    }
-  };
 
-  const deleteUploadedDataset = (datasetId: string) => {
-    setUploadHistory((prev) => prev.filter((u) => u.id !== datasetId));
-    if (activeDatasetId === datasetId) {
-      setActiveDatasetId("demo");
-      syncSelectionForDataset(demoTransactions, DEMO_SUPPLIERS);
-    }
-  };
-
-  const navigateTo = (section: NavSection, options?: NavigationOptions) => {
-    if (options?.transactionId !== undefined) {
-      setSelectedTransactionId(options.transactionId);
-    }
-    if (options?.supplierId !== undefined) {
-      setSelectedSupplierId(options.supplierId);
-    }
-    setActiveSection(section);
-  };
-
-  const updateActiveTransactions = (
-    updater: (prev: ProcurementTransaction[]) => ProcurementTransaction[]
-  ) => {
-    if (activeUploadedRecord) {
-      setUploadHistory((prev) =>
-        prev.map((u) =>
-          u.id === activeUploadedRecord.id
-            ? { ...u, transactions: updater(u.transactions) }
-            : u
-        )
+      const target = uploadHistory.find(
+        (u) => u.id === datasetId && u.processingStatus !== "Failed"
       );
-    } else {
-      setDemoTransactions(updater);
+      if (!target) return;
+
+      setActiveDatasetId(target.id);
+      setUploadHistory((prev) =>
+        prev.map((u) => {
+          if (u.id === target.id) {
+            return { ...u, analysisStatus: "Active" };
+          }
+          if (u.analysisStatus === "Active") {
+            return { ...u, analysisStatus: "Analyzed" };
+          }
+          return u;
+        })
+      );
+      syncSelectionForDataset(target.transactions, target.suppliers);
+    },
+    [demoTransactions, uploadHistory, syncSelectionForDataset]
+  );
+
+  const registerUploadedDataset = useCallback(
+    (record: UploadedDatasetRecord, activateImmediately = true) => {
+      const finalized: UploadedDatasetRecord = {
+        ...record,
+        analysisStatus: activateImmediately ? "Active" : "Analyzed",
+      };
+
+      setUploadHistory((prev) => {
+        const updatedPrev = activateImmediately
+          ? prev.map((u) =>
+              u.analysisStatus === "Active"
+                ? { ...u, analysisStatus: "Analyzed" as const }
+                : u
+            )
+          : prev;
+        return [finalized, ...updatedPrev.filter((u) => u.id !== finalized.id)];
+      });
+
+      if (activateImmediately) {
+        setActiveDatasetId(finalized.id);
+        syncSelectionForDataset(finalized.transactions, finalized.suppliers);
+      }
+    },
+    [syncSelectionForDataset]
+  );
+
+  const registerFailedUpload = useCallback(
+    (params: {
+      fileName: string;
+      fileSizeBytes: number;
+      fileType: "csv" | "xlsx" | "xls" | "unknown";
+      errorMessage: string;
+    }): UploadedDatasetRecord => {
+      const failedRecord: UploadedDatasetRecord = {
+        id: `DS-ERR-${Date.now()}`,
+        name: params.fileName,
+        fileName: params.fileName,
+        fileSizeBytes: params.fileSizeBytes,
+        fileType: params.fileType,
+        datasetCategory: "transaction",
+        uploadedAt: new Date().toISOString(),
+        processingStatus: "Failed",
+        analysisStatus: "Not Analyzed",
+        errorMessage: params.errorMessage,
+        totalRecords: 0,
+        validRecords: 0,
+        flaggedRecords: 0,
+        headers: [],
+        rawRows: [],
+        columnMappings: [],
+        validationSummary: {
+          totalRows: 0,
+          validRows: 0,
+          warningRows: 0,
+          flaggedRows: 0,
+          duplicateCount: 0,
+          missingFieldCount: 0,
+          invalidEntryCount: 0,
+          inconsistentEntryCount: 0,
+          recognizedColumns: [],
+          unmappedColumns: [],
+          issues: [],
+        },
+        previewRows: [],
+        suppliers: [],
+        transactions: [],
+      };
+      setUploadHistory((prev) => [failedRecord, ...prev]);
+      return failedRecord;
+    },
+    []
+  );
+
+  const remapUploadedDataset = useCallback(
+    (
+      datasetId: string,
+      newMappings: ColumnMappingEntry[]
+    ): { ok: boolean; error?: string } => {
+      const target = uploadHistory.find((u) => u.id === datasetId);
+      if (!target || target.rawRows.length === 0) {
+        return { ok: false, error: "Original uploaded rows not found." };
+      }
+      try {
+        const reprocessed = processUploadedRecords({
+          fileName: target.fileName,
+          fileSizeBytes: target.fileSizeBytes,
+          fileType: target.fileType === "unknown" ? "csv" : target.fileType,
+          headers: target.headers,
+          rawRows: target.rawRows,
+          columnMappings: newMappings,
+          existingRecordId: target.id,
+          uploadedAt: target.uploadedAt,
+        });
+        const updatedRecord: UploadedDatasetRecord = {
+          ...reprocessed,
+          analysisStatus:
+            activeDatasetId === target.id ? "Active" : "Analyzed",
+        };
+        setUploadHistory((prev) =>
+          prev.map((u) => (u.id === target.id ? updatedRecord : u))
+        );
+        if (activeDatasetId === target.id) {
+          syncSelectionForDataset(
+            updatedRecord.transactions,
+            updatedRecord.suppliers
+          );
+        }
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error:
+            err instanceof Error
+              ? err.message
+              : "Column mapping could not be applied.",
+        };
+      }
+    },
+    [uploadHistory, activeDatasetId, syncSelectionForDataset]
+  );
+
+  const deleteUploadedDataset = useCallback(
+    (datasetId: string) => {
+      setUploadHistory((prev) => prev.filter((u) => u.id !== datasetId));
+      if (activeDatasetId === datasetId) {
+        setActiveDatasetId("demo");
+        syncSelectionForDataset(demoTransactions, DEMO_SUPPLIERS);
+      }
+    },
+    [activeDatasetId, demoTransactions, syncSelectionForDataset]
+  );
+
+  const navigateTo = useCallback(
+    (section: NavSection, options?: NavigationOptions) => {
+      if (options?.transactionId !== undefined) {
+        setSelectedTransactionId(options.transactionId);
+      }
+      if (options?.supplierId !== undefined) {
+        setSelectedSupplierId(options.supplierId);
+      }
+      setActiveSection(section);
+    },
+    []
+  );
+
+  const updateActiveTransactions = useCallback(
+    (updater: (prev: ProcurementTransaction[]) => ProcurementTransaction[]) => {
+      if (activeUploadedRecord) {
+        setUploadHistory((prev) =>
+          prev.map((u) =>
+            u.id === activeUploadedRecord.id
+              ? { ...u, transactions: updater(u.transactions) }
+              : u
+          )
+        );
+      } else {
+        setDemoTransactions(updater);
+      }
+    },
+    [activeUploadedRecord]
+  );
+
+  const addInvestigationNote = useCallback(
+    (txId: string, text: string, author = "Priya Nair") => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+
+      updateActiveTransactions((prev) =>
+        prev.map((tx) => {
+          if (tx.id !== txId) return tx;
+          const newNote = {
+            id: `note-${Date.now()}`,
+            author,
+            timestamp: new Date().toISOString(),
+            text: trimmed,
+          };
+          return {
+            ...tx,
+            notes: [...tx.notes, newNote],
+          };
+        })
+      );
+    },
+    [updateActiveTransactions]
+  );
+
+  const updateTransactionResolution = useCallback(
+    (
+      txId: string,
+      status: ResolutionStatus,
+      resolution?: ResolutionRecord
+    ) => {
+      updateActiveTransactions((prev) =>
+        prev.map((tx) => {
+          if (tx.id !== txId) return tx;
+          return {
+            ...tx,
+            resolutionStatus: status,
+            resolution:
+              status === "Resolved"
+                ? resolution ?? tx.resolution
+                : undefined,
+          };
+        })
+      );
+    },
+    [updateActiveTransactions]
+  );
+
+  const addSimulatedTransaction = useCallback(
+    (tx: ProcurementTransaction) => {
+      updateActiveTransactions((prev) => [tx, ...prev]);
+      setSelectedTransactionId(tx.id);
+    },
+    [updateActiveTransactions]
+  );
+
+  const resetDemoData = useCallback(() => {
+    try {
+      localStorage.removeItem(DEMO_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
     }
-  };
-
-  const addInvestigationNote = (
-    txId: string,
-    text: string,
-    author = "Priya Nair"
-  ) => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-
-    updateActiveTransactions((prev) =>
-      prev.map((tx) => {
-        if (tx.id !== txId) return tx;
-        const newNote = {
-          id: `note-${Date.now()}`,
-          author,
-          timestamp: new Date().toISOString(),
-          text: trimmed,
-        };
-        return {
-          ...tx,
-          notes: [...tx.notes, newNote],
-        };
-      })
-    );
-  };
-
-  const updateTransactionResolution = (
-    txId: string,
-    status: ResolutionStatus,
-    resolution?: ResolutionRecord
-  ) => {
-    updateActiveTransactions((prev) =>
-      prev.map((tx) => {
-        if (tx.id !== txId) return tx;
-        return {
-          ...tx,
-          resolutionStatus: status,
-          resolution:
-            status === "Resolved"
-              ? resolution ?? tx.resolution
-              : undefined,
-        };
-      })
-    );
-  };
-
-  const addSimulatedTransaction = (tx: ProcurementTransaction) => {
-    updateActiveTransactions((prev) => [tx, ...prev]);
-    setSelectedTransactionId(tx.id);
-  };
-
-  const resetDemoData = () => {
-    localStorage.removeItem(DEMO_STORAGE_KEY);
     setDemoTransactions(INITIAL_TRANSACTIONS);
     setActiveDatasetId("demo");
     setUploadHistory((prev) =>
@@ -521,40 +549,68 @@ export const ProcurementProvider: React.FC<{ children: React.ReactNode }> = ({
     );
     setSelectedTransactionId("TXN-2026-1046");
     setSelectedSupplierId("SUP-B");
-  };
+  }, []);
+
+  const contextValue = useMemo<ProcurementContextValue>(
+    () => ({
+      activeSection,
+      navigateTo,
+      activeDatasetId,
+      activeDataset,
+      uploadHistory,
+      activateDataset,
+      registerUploadedDataset,
+      registerFailedUpload,
+      remapUploadedDataset,
+      deleteUploadedDataset,
+      suppliers,
+      rawTransactions,
+      transactions,
+      supplierRiskDna,
+      portfolioSnapshot,
+      activeValidationSummary,
+      aiFindings,
+      selectedTransactionId,
+      setSelectedTransactionId,
+      selectedSupplierId,
+      setSelectedSupplierId,
+      addInvestigationNote,
+      updateTransactionResolution,
+      addSimulatedTransaction,
+      resetDemoData,
+      copilotMessages,
+      setCopilotMessages,
+    }),
+    [
+      activeSection,
+      navigateTo,
+      activeDatasetId,
+      activeDataset,
+      uploadHistory,
+      activateDataset,
+      registerUploadedDataset,
+      registerFailedUpload,
+      remapUploadedDataset,
+      deleteUploadedDataset,
+      suppliers,
+      rawTransactions,
+      transactions,
+      supplierRiskDna,
+      portfolioSnapshot,
+      activeValidationSummary,
+      aiFindings,
+      selectedTransactionId,
+      selectedSupplierId,
+      addInvestigationNote,
+      updateTransactionResolution,
+      addSimulatedTransaction,
+      resetDemoData,
+      copilotMessages,
+    ]
+  );
 
   return (
-    <ProcurementContext.Provider
-      value={{
-        activeSection,
-        navigateTo,
-        activeDatasetId,
-        activeDataset,
-        uploadHistory,
-        activateDataset,
-        registerUploadedDataset,
-        registerFailedUpload,
-        remapUploadedDataset,
-        deleteUploadedDataset,
-        suppliers,
-        rawTransactions,
-        transactions,
-        supplierRiskDna,
-        portfolioSnapshot,
-        activeValidationSummary,
-        aiFindings,
-        selectedTransactionId,
-        setSelectedTransactionId,
-        selectedSupplierId,
-        setSelectedSupplierId,
-        addInvestigationNote,
-        updateTransactionResolution,
-        addSimulatedTransaction,
-        resetDemoData,
-        copilotMessages,
-        setCopilotMessages,
-      }}
-    >
+    <ProcurementContext.Provider value={contextValue}>
       {children}
     </ProcurementContext.Provider>
   );

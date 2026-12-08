@@ -58,24 +58,35 @@ export function formatDateTime(isoDate: string): string {
   });
 }
 
+const FORMULA_PREFIX_RE = /^[\s]*[=+\-@\t\r]/;
+
 export function csvEscape(value: string | number | null | undefined): string {
   const raw = value === null || value === undefined ? "" : String(value);
-  if (raw.includes(",") || raw.includes('"') || raw.includes("\n")) {
-    return `"${raw.replace(/"/g, '""')}"`;
+  const safe = FORMULA_PREFIX_RE.test(raw) ? `'${raw}` : raw;
+  if (
+    safe.includes(",") ||
+    safe.includes('"') ||
+    safe.includes("\n") ||
+    safe.includes("\r")
+  ) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return raw;
+  return safe;
 }
 
 export function downloadCsvFile(filename: string, rows: Array<Array<string | number>>): void {
+  const safeFilename =
+    filename.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/^\.+/, "") ||
+    "procureproof-export.csv";
   const csvContent =
     "\uFEFF" + rows.map((row) => row.map(csvEscape).join(",")).join("\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.setAttribute("download", filename);
+  link.setAttribute("download", safeFilename);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 250);
 }

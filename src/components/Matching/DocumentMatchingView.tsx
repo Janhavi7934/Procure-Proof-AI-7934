@@ -250,9 +250,14 @@ export const DocumentMatchingView: React.FC = () => {
       {/* Control Toolbar */}
       <div className="bg-white rounded-xl border border-[#BFCFD9] shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
-          <div className="inline-flex p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF] shrink-0">
+          <div
+            role="group"
+            aria-label="Document matching mode"
+            className="inline-flex p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF] shrink-0"
+          >
             <button
               type="button"
+              aria-pressed={!isSimulationMode}
               onClick={() => setIsSimulationMode(false)}
               className={`px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-colors cursor-pointer ${
                 !isSimulationMode
@@ -264,6 +269,7 @@ export const DocumentMatchingView: React.FC = () => {
             </button>
             <button
               type="button"
+              aria-pressed={isSimulationMode}
               onClick={() => setIsSimulationMode(true)}
               className={`px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-colors cursor-pointer ${
                 isSimulationMode
@@ -408,10 +414,14 @@ export const DocumentMatchingView: React.FC = () => {
                 1. Purchase Order (PO)
               </div>
               <div>
-                <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                <label
+                  htmlFor="sim-supplier"
+                  className="block text-[11.5px] text-[#5B6F82] mb-1"
+                >
                   Supplier
                 </label>
                 <select
+                  id="sim-supplier"
                   value={effectiveSimSupplierId}
                   onChange={(e) => setSimSupplierId(e.target.value as SupplierId)}
                   className="w-full px-2.5 py-1.5 text-[13px] bg-white border border-[#BDCEDB] rounded-md text-[#172D46]"
@@ -425,10 +435,14 @@ export const DocumentMatchingView: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="sim-po-sku"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     PO SKU
                   </label>
                   <input
+                    id="sim-po-sku"
                     type="text"
                     value={simItemCode}
                     onChange={(e) => setSimItemCode(e.target.value)}
@@ -436,10 +450,14 @@ export const DocumentMatchingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="sim-po-item"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     Item Description
                   </label>
                   <input
+                    id="sim-po-item"
                     type="text"
                     value={simItemName}
                     onChange={(e) => setSimItemName(e.target.value)}
@@ -449,10 +467,14 @@ export const DocumentMatchingView: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="sim-po-qty"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     PO Qty
                   </label>
                   <input
+                    id="sim-po-qty"
                     type="number"
                     min={0}
                     value={simPoQty}
@@ -461,10 +483,14 @@ export const DocumentMatchingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="sim-po-price"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     PO Unit Price (₹)
                   </label>
                   <input
+                    id="sim-po-price"
                     type="number"
                     min={0}
                     value={simPoPrice}
@@ -482,10 +508,14 @@ export const DocumentMatchingView: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="sim-inv-num"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     Invoice Number
                   </label>
                   <input
+                    id="sim-inv-num"
                     type="text"
                     value={simInvNumber}
                     onChange={(e) => setSimInvNumber(e.target.value)}
@@ -493,10 +523,14 @@ export const DocumentMatchingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="sim-inv-sku"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     Invoiced SKU
                   </label>
                   <input
+                    id="sim-inv-sku"
                     type="text"
                     value={simInvItemCode}
                     onChange={(e) => setSimInvItemCode(e.target.value)}
@@ -506,10 +540,14 @@ export const DocumentMatchingView: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="sim-inv-qty"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     Invoiced Qty
                   </label>
                   <input
+                    id="sim-inv-qty"
                     type="number"
                     min={0}
                     value={simInvQty}
@@ -518,10 +556,14 @@ export const DocumentMatchingView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="sim-inv-price"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     Invoiced Unit Price (₹)
                   </label>
                   <input
+                    id="sim-inv-price"
                     type="number"
                     min={0}
                     value={simInvPrice}
@@ -550,10 +592,14 @@ export const DocumentMatchingView: React.FC = () => {
               </div>
               {simHasGrn ? (
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="sim-grn-qty"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     Verified Received Quantity
                   </label>
                   <input
+                    id="sim-grn-qty"
                     type="number"
                     min={0}
                     value={simGrnQty}

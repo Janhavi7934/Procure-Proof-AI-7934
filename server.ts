@@ -1,4 +1,4 @@
-import express from "express";
+import express, { Express, NextFunction, Request, Response } from "express";
 import dotenv from "dotenv";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -18,6 +18,12 @@ interface CopilotRequestBody {
   focusLabel?: unknown;
 }
 
+export interface RateLimiterOptions {
+  windowMs?: number;
+  maxRequests?: number;
+  now?: () => number;
+}
+
 function getConfiguredApiKey(): string | null {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key || key === "MY_GEMINI_API_KEY") {
@@ -26,10 +32,127 @@ function getConfiguredApiKey(): string | null {
   return key;
 }
 
-async function startServer(): Promise<void> {
-  const app = express();
+function sanitizeControlChars(input: string): string {
+  return input.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+}
 
-  app.use(express.json({ limit: "2mb" }));
+export function buildContentSecurityPolicy(productionMode: boolean): string {
+  const scriptSrc = productionMode
+    ? "'self'"
+    : "'self' 'unsafe-inline' 'unsafe-eval'";
+  const connectSrc = productionMode ? "'self'" : "'self' ws: wss:";
+
+  return [
+    "default-src 'self'",
+    `script-src ${scriptSrc}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob:",
+    `connect-src ${connectSrc}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+}
+
+export function createCopilotRateLimiter(options: RateLimiterOptions = {}) {
+  const windowMs = options.windowMs ?? 60_000;
+  const maxRequests = options.maxRequests ?? 30;
+  const now = options.now ?? (() => Date.now());
+  const hitsByClient = new Map<string, number[]>();
+
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const currentTime = now();
+    const clientKey =
+      (req.ip || req.socket.remoteAddress || "unknown").slice(0, 64);
+
+    // Periodically prune expired buckets to keep memory bounded
+    if (hitsByClient.size > 1000) {
+      for (const [key, timestamps] of hitsByClient.entries()) {
+        const recent = timestamps.filter((t) => currentTime - t < windowMs);
+        if (recent.length === 0) {
+          hitsByClient.delete(key);
+        } else {
+          hitsByClient.set(key, recent);
+        }
+      }
+    }
+
+    const existing = hitsByClient.get(clientKey) ?? [];
+    const activeWindow = existing.filter((t) => currentTime - t < windowMs);
+
+    res.setHeader("X-RateLimit-Limit", String(maxRequests));
+
+    if (activeWindow.length >= maxRequests) {
+      const oldest = activeWindow[0] ?? currentTime;
+      const retryAfterSec = Math.max(
+        1,
+        Math.ceil((windowMs - (currentTime - oldest)) / 1000)
+      );
+      res.setHeader("X-RateLimit-Remaining", "0");
+      res.setHeader("Retry-After", String(retryAfterSec));
+      res.status(429).json({
+        ok: false,
+        fallbackAvailable: true,
+        error: "Rate limit exceeded for AI Investigation Copilot. Please wait before retrying.",
+      });
+      return;
+    }
+
+    activeWindow.push(currentTime);
+    hitsByClient.set(clientKey, activeWindow);
+    res.setHeader(
+      "X-RateLimit-Remaining",
+      String(Math.max(0, maxRequests - activeWindow.length))
+    );
+    next();
+  };
+}
+
+export function createExpressApp(options?: {
+  isProduction?: boolean;
+  rateLimiter?: RateLimiterOptions;
+}): Express {
+  const prod = options?.isProduction ?? isProduction;
+  const app = express();
+  app.disable("x-powered-by");
+
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=()"
+    );
+    res.setHeader("Content-Security-Policy", buildContentSecurityPolicy(prod));
+    next();
+  });
+
+  app.use(express.json({ limit: "256kb" }));
+
+  // Handle malformed JSON payloads safely without leaking parser internals
+  app.use(
+    (err: unknown, _req: Request, res: Response, next: NextFunction): void => {
+      if (err instanceof SyntaxError && "body" in err) {
+        res.status(400).json({
+          ok: false,
+          error: "Malformed JSON request payload.",
+        });
+        return;
+      }
+      if (
+        err instanceof Error &&
+        (err as { type?: string }).type === "entity.too.large"
+      ) {
+        res.status(413).json({
+          ok: false,
+          error: "Request payload exceeds the 256 KB limit.",
+        });
+        return;
+      }
+      next(err);
+    }
+  );
 
   app.get("/favicon.ico", (_req, res) => {
     res.type("image/svg+xml");
@@ -46,15 +169,32 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post("/api/copilot", async (req, res) => {
-    const body = (req.body ?? {}) as CopilotRequestBody;
-    const question =
-      typeof body.question === "string" ? body.question.trim() : "";
+  const copilotRateLimiter = createCopilotRateLimiter(options?.rateLimiter);
 
-    if (!question || question.length > 1200) {
+  app.post("/api/copilot", copilotRateLimiter, async (req, res) => {
+    const body = (req.body ?? {}) as CopilotRequestBody;
+    const rawQuestion =
+      typeof body.question === "string"
+        ? sanitizeControlChars(body.question).trim()
+        : "";
+
+    if (!rawQuestion || rawQuestion.length > 1200) {
       res.status(400).json({
         ok: false,
         error: "A valid investigation question (1-1200 characters) is required.",
+      });
+      return;
+    }
+
+    if (
+      body.contextSnapshot !== undefined &&
+      body.contextSnapshot !== null &&
+      typeof body.contextSnapshot !== "string" &&
+      typeof body.contextSnapshot !== "object"
+    ) {
+      res.status(400).json({
+        ok: false,
+        error: "Invalid context snapshot format.",
       });
       return;
     }
@@ -69,14 +209,15 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const contextString =
+    const contextString = sanitizeControlChars(
       typeof body.contextSnapshot === "string"
         ? body.contextSnapshot.slice(0, 32000)
-        : JSON.stringify(body.contextSnapshot ?? {}).slice(0, 32000);
+        : JSON.stringify(body.contextSnapshot ?? {}).slice(0, 32000)
+    );
 
     const focusLabel =
       typeof body.focusLabel === "string"
-        ? body.focusLabel.slice(0, 160)
+        ? sanitizeControlChars(body.focusLabel).slice(0, 160)
         : "Full Procurement Portfolio";
 
     try {
@@ -108,7 +249,7 @@ async function startServer(): Promise<void> {
         "Verified Active Dataset Snapshot:",
         contextString,
         "",
-        `User Investigation Question: ${question}`,
+        `User Investigation Question: ${rawQuestion}`,
       ].join("\n");
 
       const response = await ai.models.generateContent({
@@ -136,12 +277,16 @@ async function startServer(): Promise<void> {
         answer,
       });
     } catch (err) {
-      const message =
+      const rawMessage =
         err instanceof Error ? err.message : "Gemini API request failed.";
+      const isUnavailable =
+        rawMessage.includes("503") || rawMessage.includes("UNAVAILABLE");
       res.status(502).json({
         ok: false,
         fallbackAvailable: true,
-        reason: message,
+        reason: isUnavailable
+          ? "Gemini API temporarily unavailable due to high demand; using deterministic fallback."
+          : "Gemini API request failed; using deterministic fallback.",
       });
     }
   });
@@ -152,6 +297,12 @@ async function startServer(): Promise<void> {
       error: `API endpoint not found: ${req.method} ${req.originalUrl}`,
     });
   });
+
+  return app;
+}
+
+async function startServer(): Promise<void> {
+  const app = createExpressApp();
 
   if (!isProduction) {
     const { createServer: createViteServer } = await import("vite");
@@ -180,7 +331,12 @@ async function startServer(): Promise<void> {
   });
 }
 
-startServer().catch((err) => {
-  console.error("Failed to start server:", err);
-  process.exit(1);
-});
+const isEntryPoint =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === __filename;
+
+if (isEntryPoint) {
+  startServer().catch((err) => {
+    console.error("Failed to start server:", err);
+    process.exit(1);
+  });
+}

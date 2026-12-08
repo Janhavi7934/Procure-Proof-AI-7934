@@ -133,11 +133,17 @@ export const ResolutionCentreView: React.FC = () => {
               Select a case to review evidence and record resolution
             </p>
           </div>
-          <div className="grid grid-cols-3 p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF] text-[12px]">
+          <div
+            role="tablist"
+            aria-label="Flagged case queue filter"
+            className="grid grid-cols-3 p-1 bg-[#EAF0F4] rounded-lg border border-[#C2D2DF] text-[12px]"
+          >
             {(["ALL", "ACTIVE", "RESOLVED"] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
+                role="tab"
+                aria-selected={queueFilter === tab}
                 onClick={() => setQueueFilter(tab)}
                 className={`py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
                   queueFilter === tab
@@ -167,6 +173,7 @@ export const ResolutionCentreView: React.FC = () => {
                 <button
                   key={tx.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedTransactionId(tx.id)}
                   className={`w-full text-left p-4 transition-colors cursor-pointer ${
                     isSelected
@@ -255,7 +262,10 @@ export const ResolutionCentreView: React.FC = () => {
               </div>
 
               {feedbackMessage && (
-                <div className="mt-4 px-3.5 py-2 rounded-lg bg-[#397F78]/12 text-[#2A635D] text-[12.5px] font-semibold border border-[#397F78]/30">
+                <div
+                  role="status"
+                  className="mt-4 px-3.5 py-2 rounded-lg bg-[#397F78]/12 text-[#2A635D] text-[12.5px] font-semibold border border-[#397F78]/30"
+                >
                   {feedbackMessage}
                 </div>
               )}
@@ -344,10 +354,14 @@ export const ResolutionCentreView: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                    <label
+                      htmlFor="res-outcome"
+                      className="block text-[11.5px] text-[#5B6F82] mb-1"
+                    >
                       Resolution Outcome
                     </label>
                     <select
+                      id="res-outcome"
                       value={outcome}
                       onChange={(e) => setOutcome(e.target.value)}
                       className="w-full px-3 py-2 text-[13px] bg-[#EAF0F4] border border-[#C2D2DF] rounded-lg text-[#172D46] focus:outline-none focus:border-[#345875]"
@@ -360,10 +374,14 @@ export const ResolutionCentreView: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                    <label
+                      htmlFor="res-confirmed-loss"
+                      className="block text-[11.5px] text-[#5B6F82] mb-1"
+                    >
                       Confirmed Financial Loss (₹) — 0 if prevented pre-payment
                     </label>
                     <input
+                      id="res-confirmed-loss"
                       type="number"
                       min={0}
                       max={activeCase.analysis.potentialExposure}
@@ -377,10 +395,14 @@ export const ResolutionCentreView: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[11.5px] text-[#5B6F82] mb-1">
+                  <label
+                    htmlFor="res-summary"
+                    className="block text-[11.5px] text-[#5B6F82] mb-1"
+                  >
                     Resolution Audit Summary
                   </label>
                   <textarea
+                    id="res-summary"
                     rows={2}
                     value={resolutionSummary}
                     onChange={(e) => setResolutionSummary(e.target.value)}
@@ -453,6 +475,7 @@ export const ResolutionCentreView: React.FC = () => {
                   type="text"
                   value={noteInput}
                   onChange={(e) => setNoteInput(e.target.value)}
+                  aria-label="Investigation note"
                   placeholder="Add an investigation note or supplier correspondence log..."
                   className="flex-1 px-3 py-2 text-[13px] bg-[#EAF0F4] border border-[#C2D2DF] rounded-lg text-[#172D46] placeholder-[#5B6F82] focus:outline-none focus:bg-white focus:border-[#345875]"
                 />
